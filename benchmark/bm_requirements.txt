@@ -1,0 +1,16 @@
+# datasets[audio]
+https://github.com/marianne-m/brouhaha-vad/archive/main.zip
+penn
+g2p
+demucs
+transformers
+bitsandbytes
+git+https://github.com/sarulab-speech/UTMOSv2.git
+openai-whisper
+jiwer
+numpy==1.24.4
+audeer
+audonnx
+laion_clap
+onnxruntime-gpu==1.19.2
+pandas

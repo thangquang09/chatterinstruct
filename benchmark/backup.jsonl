@@ -1,0 +1,160 @@
+{
+    "id": "en_0",
+    "text": "Yeah, later. That was when I wanted to take it.",
+    "APS": {
+        "instruction": "gender: Male.\n\npitch: Mid-range male pitch, slightly elevated at the beginning and then stabilizing.\n\nspeed: Initially brisk, then slightly relaxing the pace during the latter part of the utterance.\n\nvolume: Conversational level, with a brief initial emphasis then maintained steadily.\n\nage: Young adult.\n\nclarity: Clear articulation throughout the speech.\n\nfluency: Smooth and connected speech flow without notable disfluencies.\n\naccent: General American English.\n\ntexture: Bright and somewhat energetic vocal quality.\n\nemotion: Casual initially, shifting to a more assertive or definitive feeling.\n\ntone: Informal, moving from a quick, almost dismissive remark to a more declarative statement.\n\npersonality: Appears direct and confident in their statement.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/aps/en_0.wav"
+    },
+    "DSD": {
+        "instruction": "Incorporate the nuances of General American English by inflecting your voice with a slightly elevated pitch at the beginning before settling into steady clarity, achieving fluency with an informal yet assertive emotional progression.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/dsd/en_0.wav"
+    },
+    "RP": {
+        "instruction": "Imagine a context where there's a clear explanation when talking to a child about a complex idea. This TTS voice should have the texture of a smooth young adult voice in General American English, initially quick with a slightly elevated pitch for engagement, gradually relaxing and establishing clarity and confidence.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/rp/en_0.wav"
+    }
+}
+{
+    "id": "en_1",
+    "text": "She's performed the travesty seven or eight times. Turns around, runs like hell, bolts. Adios, plows down the aisle, knocking old ladies out of her way like the running of the bulls in Pamplona. And guess what? She's got the next victim all lined up. She's turning another body on the spit.",
+    "APS": {
+        "instruction": "gender: Male.\n\npitch: Low male pitch with significant upward inflections for emphasis.\n\nspeed: Rapid and energetic, accelerating during descriptions of fast actions like running.\n\nvolume: Consistently elevated, bordering on loud, projecting energy.\n\nage: Young adult to middle-aged.\n\nclarity: High clarity and articulation despite the fast pace.\n\nfluency: Highly fluent with a smooth, uninterrupted flow.\n\naccent: American English.\n\ntexture: Clear and somewhat bright vocal texture.\n\nemotion: Amused and energetic, recounting a story with dramatic flair.\n\ntone: Exaggerated and theatrical storytelling tone.\n\npersonality: Extroverted, expressive, and confident.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/aps/en_1.wav"
+    },
+    "DSD": {
+        "instruction": "Elevate your volume to an animated, nearly boisterous level while embracing the vibrant texture of American English articulation; convey an amused and vivacious storytelling persona with clear and bright vocal inflections, seamlessly flowing from one word to the next without missing a beat.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/dsd/en_1.wav"
+    },
+    "RP": {
+        "instruction": "At the heart of it all, the storyteller enlivens the tale with bold, animated gestures.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/rp/en_1.wav"
+    }
+}
+{
+    "id": "en_2",
+    "text": "May be useless, but he's going to try and get into the chamber, at least we can tell him what we know.",
+    "APS": {
+        "instruction": "gender: Male.\n\npitch: High-pitched male voice, characteristic of youth.\n\nspeed: Rapid and hurried pace, conveying urgency.\n\nvolume: Loud and somewhat strained, approaching a shout.\n\nage: Child or early adolescent.\n\nclarity: Clear articulation despite the fast pace.\n\nfluency: Highly fluent with no discernible pauses.\n\naccent: British English, possibly a heightened RP.\n\ntexture: Bright and slightly tense vocal quality.\n\nemotion: Urgent and agitated, with an undertone of determination.\n\ntone: Insistent and exclamatory throughout the utterance.\n\npersonality: Excitable and determined.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/aps/en_2.wav"
+    },
+    "DSD": {
+        "instruction": "Craft your speech with a rapid cadence, emphasizing your youthful high pitch and bright vocal quality to convey urgency and determination. Maintain a clear articulation, ensuring every syllable is precisely enunciated, even if the volume approaches an exclamatory shout.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/dsd/en_2.wav"
+    },
+    "RP": {
+        "instruction": "Imagine the energetic delivery of a young, excitable radio host with a British accent and heightened RP. His speech is rapid and insistent, marked by an agitated determination, high-pitched and loud, almost shouting, yet each word is crystal clear.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/rp/en_2.wav"
+    }
+}
+{
+    "id": "en_3",
+    "text": "Older gentleman, 110, maybe 111 years old, sort of a surly Elvis thing happening with him. He smiles like this. Seen him around?",
+    "APS": {
+        "instruction": "gender: Male.\n\npitch: Low male pitch, generally stable.\n\nspeed: Deliberate pace, slowing slightly after the initial exclamation.\n\nvolume: Starts loud, then transitions to a projected conversational volume.\n\nage: Middle-aged adult.\n\nclarity: High clarity with distinct pronunciation.\n\nfluency: Highly fluent.\n\naccent: American English.\n\ntexture: Resonant and slightly gravelly.\n\nemotion: Initially commanding, shifting to narrative amusement.\n\ntone: Authoritative start, moving to an engaging, descriptive tone.\n\npersonality: Confident and performative.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/aps/en_3.wav"
+    },
+    "DSD": {
+        "instruction": "Commence with an assertive delivery in a pronounced volume, letting your resonant male voice take center stage, then ease into a more relaxed conversational level that blends commanding authority with engaging narrative charm.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/dsd/en_3.wav"
+    },
+    "RP": {
+        "instruction": "Consider a warm and friendly vibe: start loudly with high clarity in pronunciation, emphasizing an authoritative tone at the beginning, then shift to an engaging narrative amusement with a resonant texture, keeping the pace deliberate and the pitch low in American English.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/rp/en_3.wav"
+    }
+}
+{
+    "id": "en_4",
+    "text": "Now, even though the road has to end for somebody on these shows, the journey's really never over. And it is always a pleasure to welcome one finalist from season one who truly defines the meaning of the word star. Singing her own composition, Raindrops Will Fall, please put your hands together for Tamira Gray.",
+    "APS": {
+        "instruction": "gender: Male.\n\npitch: Mid-range male pitch with upward inflections for emphasis.\n\nspeed: Brisk and energetic pace.\n\nvolume: Projecting and consistently clear for an audience.\n\nage: Young adult to middle-aged adult.\n\nclarity: Highly clear and well-articulated.\n\nfluency: Very fluent speech flow.\n\naccent: Standard American English.\n\ntexture: Bright and somewhat resonant.\n\nemotion: Enthusiastic and positive.\n\ntone: Engaging and upbeat, characteristic of an announcer.\n\npersonality: Confident and extroverted.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/aps/en_4.wav"
+    },
+    "DSD": {
+        "instruction": "With the resonant and bright texture typical of a male announcer, deliver an engaging and upbeat tone, making sure to emphasize key points using upward inflections in a standard American English accent.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/dsd/en_4.wav"
+    },
+    "RP": {
+        "instruction": "Bring life to the role of a charismatic public speaker, projecting confidence and clarity with every word at an energizing pace.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/rp/en_4.wav"
+    }
+}
+{
+    "id": "en_5",
+    "text": "Hey, blame your father. He installed the radio. He wired the damn thing to the ignition.",
+    "APS": {
+        "instruction": "gender: Female.\n\npitch: High female pitch, rising with exasperation.\n\nspeed: Rapid and somewhat hurried pace.\n\nvolume: Elevated and forceful, louder than conversational norms.\n\nage: Middle-aged adult.\n\nclarity: Distinct articulation despite the rapid delivery.\n\nfluency: Fluent, with words flowing quickly without hesitation.\n\naccent: American English.\n\ntexture: Slightly sharp and strained, lacking warmth.\n\nemotion: Agitated and frustrated, bordering on anger.\n\ntone: Accusatory and exasperated throughout the utterance.\n\npersonality: Assertive and somewhat impatient.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/aps/en_5.wav"
+    },
+    "DSD": {
+        "instruction": "Craft your speech with an exasperated edge, piecing together a tapestry of agitation and clear articulation; let the impatience simmer just below the surface, emerging through each rapid utterance.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/dsd/en_5.wav"
+    },
+    "RP": {
+        "instruction": "Speak with an elevated volume and intensity as if you're trying to persuade someone, showcasing an agitated and exasperated mood, yet ensuring each phrase is articulated clearly in a high female pitch.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/rp/en_5.wav"
+    }
+}
+{
+    "id": "en_6",
+    "text": "I hope so, George, because I will be following up. This is how the Black Plague started!",
+    "APS": {
+        "instruction": "gender: Female.\n\npitch: Medium-high female pitch, rising significantly for emphasis when stating 'I will be following up', then slightly lower but still elevated for the final dramatic exclamation..\n\nspeed: Begins at a deliberate conversational pace, slightly slowing for emphasis on 'following up', then quickens for the concluding statement..\n\nvolume: Normal conversational volume, increasing slightly with emphasis during the assertive statement and becoming louder for the final exclamatory remark..\n\nage: Young adult to middle-aged adult.\n\nclarity: High clarity with distinct pronunciation throughout..\n\nfluency: Fluent speech with a smooth and connected flow..\n\naccent: Standard American English.\n\ntexture: Clear and somewhat bright vocal quality..\n\nemotion: Initially determined and slightly insistent, shifting to alarmed or mock-dramatic when exclaiming 'This is how the Black Plague started'..\n\ntone: Assertive and warning tone in the first phrase, transitioning to an exclamatory and slightly exasperated tone..\n\npersonality: Assertive and expressive, with a capacity for dramatic emphasis..",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/aps/en_6.wav"
+    },
+    "DSD": {
+        "instruction": "Begin with a medium-high pitch infused with determination, accentuating heavily on 'I will be following up'; employ a deliberate pace at first, then quicken as you crescendo into a dramatic climax.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/dsd/en_6.wav"
+    },
+    "RP": {
+        "instruction": "Command the room with the conviction of a young professional delivering a critical project update, who suddenly veers into humor with a cautionary tale.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/rp/en_6.wav"
+    }
+}
+{
+    "id": "en_7",
+    "text": "Or a spoonful of sugar helps the medicine go down, the medicine go down, medicine go down. Just a spoonful of sugar helps the medicine go down in a most delightful way.",
+    "APS": {
+        "instruction": "gender: Female.\n\npitch: High and melodic female pitch with significant variation following the musical tune.\n\nspeed: Relatively fast tempo, adhering strictly to a musical rhythm.\n\nvolume: Consistent conversational singing volume.\n\nage: Young Adult to Middle-aged Adult.\n\nclarity: Highly clear and articulate pronunciation.\n\nfluency: Perfectly fluent, following the song structure seamlessly.\n\naccent: British English (Received Pronunciation).\n\ntexture: Bright, sweet, and clear vocal texture.\n\nemotion: Cheerful and lighthearted throughout.\n\ntone: Playful, sweet, and encouraging.\n\npersonality: Optimistic and cheerful.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/aps/en_7.wav"
+    },
+    "DSD": {
+        "instruction": "Infuse a cheerful energy into your delivery, keeping a high, melodious pitch with significant variation, while maintaining a clear and articulate texture that reflects optimism in a consistent singing volume.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/dsd/en_7.wav"
+    },
+    "RP": {
+        "instruction": "Infuse your tone with the brightness of a stage performer in a whimsical play, keeping your voice clear, lighthearted, and effortlessly melodic.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/rp/en_7.wav"
+    }
+}
+{
+    "id": "en_8",
+    "text": "It's a jungle in here. I am nature's arm. Her spirit. Her will. Help. I am Mother Nature. And the time has come for plants to take back the world so rightfully ours. Because it's not nice to fool with Mother Nature.",
+    "APS": {
+        "instruction": "gender: Female.\n\npitch: Mid-to-high female pitch, with deliberate inflections and rising assertiveness, particularly on declarative statements..\n\nspeed: Deliberate and measured pace throughout, slowing for emphatic pronouncements like 'take back the world' and 'fool with Mother Nature'..\n\nvolume: Conversational at first, escalating to a commanding and assertive projection, especially during warnings..\n\nage: Young adult to middle-aged adult.\n\nclarity: Precise and articulate pronunciation, with each word clearly enunciated..\n\nfluency: Highly fluent with a smooth, uninterrupted flow of speech..\n\naccent: Standard American English with a theatrical intonation..\n\ntexture: Slightly breathy and husky initially, evolving into a resonant and firm quality conveying authority..\n\nemotion: Shifting from alluring mystique ('It's a jungle in here') to assertive declaration ('I am Mother Nature'), culminating in a menacing warning..\n\ntone: Initially seductive and enigmatic, transitioning to authoritative and ultimately threatening, especially in the final warning..\n\npersonality: Confident, theatrical, and powerfully assertive with a dominant presence..",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/aps/en_8.wav"
+    },
+    "DSD": {
+        "instruction": "Infuse a dominant presence that melds assertiveness with theatrical flair; start with a precise and articulate pronunciation that evolves into a powerful, menacing warning, characterized by rising assertiveness and commanding projection.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/dsd/en_8.wav"
+    },
+    "RP": {
+        "instruction": "The mystical sorceress conjures a transformative spell with alluring charm.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/rp/en_8.wav"
+    }
+}
+{
+    "id": "en_9",
+    "text": "Yes, I've been black, but when I come back, you won't know, won't know, won't know. I ain't got the time. And if my daddy thinks I'm fine, just try to make me go to rehab. I won't go, go, go.",
+    "APS": {
+        "instruction": "gender: Female.\n\npitch: Mid-range female pitch with soulful inflections and bluesy bends.\n\nspeed: Slow and deliberate singing tempo with a distinct bluesy rhythm.\n\nvolume: Confident singing volume, relatively stable with slight emphasis on certain phrases.\n\nage: Young adult.\n\nclarity: Generally clear pronunciation with stylistic slurring characteristic of soul/blues singing.\n\nfluency: Smooth and connected delivery within musical phrasing.\n\naccent: British English.\n\ntexture: Husky, rich, and soulful vocal texture.\n\nemotion: Defiant and world-weary, conveying resistance.\n\ntone: Bluesy, rebellious, and slightly nonchalant.\n\npersonality: Confident, independent, and defiant.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/aps/en_9.wav"
+    },
+    "DSD": {
+        "instruction": "Infuse the musical phrases with a mid-range pitch accompanied by soulful inflections, maintaining clarity despite the stylistic slurring, allowing the sense of rebellion to shine through with controlled emphasis.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/dsd/en_9.wav"
+    },
+    "RP": {
+        "instruction": "Channel the spirit of a self-assured rebel whispering secrets of the streets with a rich British blues cadence.",
+        "gen_path": "/data1/speech/nhandt23/06_thang/instruct-tts-chatterbox/benchmark/output_wavs/instructtseval_en/rp/en_9.wav"
+    }
+}

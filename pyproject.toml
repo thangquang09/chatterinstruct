@@ -1,0 +1,52 @@
+[project]
+name = "chatterbox-tts"
+version = "0.1.2"
+description = "Chatterbox: Open Source TTS and Voice Conversion by Resemble AI"
+readme = "README.md"
+requires-python = ">=3.9"
+license = {file = "LICENSE"}
+authors = [
+    {name = "resemble-ai", email = "engineering@resemble.ai"}
+]
+dependencies = [
+    "numpy~=1.26.0",
+    "resampy==0.4.3",
+    "librosa==0.11.0",
+    "s3tokenizer",
+    "torch==2.6.0",
+    "torchaudio==2.6.0",
+    "transformers==4.46.3",
+    "diffusers==0.29.0",
+    "resemble-perth==1.0.1",
+    "omegaconf==2.3.0",
+    "conformer==0.3.2",
+    "safetensors==0.5.3",
+    "tensorboard>=2.20.0",
+    "datasets>=4.4.2",
+    "onnx==1.16.1",
+    "accelerate>=1.10.1",
+    "wandb>=0.23.1",
+    "python-dotenv>=1.2.1",
+    "dotenv>=0.9.9",
+    "pytest>=8.4.2",
+    "peft>=0.17.1",
+    "gradio==4.31.0",
+    "streamlit>=1.50.0",
+    "openai-whisper>=20250625",
+    "jiwer>=4.0.0",
+    "umap-learn>=0.5.11",
+]
+
+[project.urls]
+Homepage = "https://github.com/resemble-ai/chatterbox"
+Repository = "https://github.com/resemble-ai/chatterbox"
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.uv.sources]
+utmosv2 = { git = "https://github.com/sarulab-speech/UTMOSv2.git" }
