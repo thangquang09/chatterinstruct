@@ -443,7 +443,7 @@ class InstructionChatterBox:
 
         # Load T3 (finetuned) - includes style_query/style_attn if trained
         print(f"Loading T3 from {t3_ckpt_dir}...")
-        t3 = T3()
+        t3 = T3(lazy_load_t5=False)  # T5 needed for instruction-guided inference
         t3_state = load_file(t3_ckpt_dir / "t3_cfg.safetensors")
 
         # Check if T3 checkpoint contains style adapter weights

@@ -55,10 +55,11 @@ class T3(nn.Module):
             different PE embedding space for speech.
     """
 
-    def __init__(self, hp=T3Config()):
+    def __init__(self, hp=T3Config(), lazy_load_t5=True):
         super().__init__()
         self.hp = hp
         self.cfg = LlamaConfig(**LLAMA_CONFIGS[hp.llama_config_name])
+        self.debug_nan = False  # Set True to enable NaN checks (causes GPU sync)
 
         adapter_config = {
             "instruction_dim": 1024,
@@ -66,13 +67,12 @@ class T3(nn.Module):
 
         self.tfmr = CustomLlamaModel(self.cfg, adapter_config)  # New Custom Model
 
-        # Init Instruction encoder
-        print("INFO: Initializing Instruction Encoder (flan-t5-large)...")
-        self.instr_encoder = InstructionEncoderT5(model_name="google/flan-t5-large")
-
-        # Note: T5 encoder inside InstructionEncoder is already frozen in its __init__
-        # Only the adapter components (query, attn, proj) should be trainable
-        # Do NOT freeze entire instr_encoder here - let finetune script control it
+        # Lazy-load T5 encoder: only instantiate when first needed
+        # This saves ~3GB RAM when not using instruction-guided synthesis
+        self._lazy_load_t5 = lazy_load_t5
+        if not lazy_load_t5:
+            print("INFO: Initializing Instruction Encoder (flan-t5-large)...")
+            self.instr_encoder = InstructionEncoderT5(model_name="google/flan-t5-large")
 
         self.dim = self.cfg.hidden_size
         self.deepspeed_patch_applied = False
@@ -98,6 +98,13 @@ class T3(nn.Module):
             self.cfg.hidden_size, hp.speech_tokens_dict_size, bias=False
         )
         self.compiled = False
+
+    def _ensure_instr_encoder(self):
+        """Lazy-load InstructionEncoderT5 on first use."""
+        if not hasattr(self, "instr_encoder"):
+            print("INFO: Lazy-loading Instruction Encoder (flan-t5-large)...")
+            self.instr_encoder = InstructionEncoderT5(model_name="google/flan-t5-large")
+            self.instr_encoder.to(self.device)
 
     @property
     def device(self):
@@ -171,7 +178,9 @@ class T3(nn.Module):
         )
 
         instruction_emb = None
-        if hasattr(self, "instr_encoder") and instruction_input_ids is not None:
+        if instruction_input_ids is not None:
+            self._ensure_instr_encoder()
+
             # Move to correct device
             instruction_input_ids = instruction_input_ids.to(self.device)
             if instruction_attention_mask is not None:
@@ -186,33 +195,30 @@ class T3(nn.Module):
             instruction_emb = instruction_emb.to(dtype=embeds.dtype)
 
             # Debug: Check for NaN in instruction_emb
-            if training and torch.isnan(instruction_emb).any():
+            if self.debug_nan and training and torch.isnan(instruction_emb).any():
                 logger.warning(
                     f"[T3] NaN detected in instruction_emb! Shape: {instruction_emb.shape}"
                 )
 
-            # TODO: Classifier-Free Guidance (CFG) => random dropout here
-
-        # Debug: Check embeds for NaN
-        if training and torch.isnan(embeds).any():
+        # Debug: Check embeds for NaN (gated by debug_nan to avoid GPU sync)
+        if self.debug_nan and training and torch.isnan(embeds).any():
             logger.warning(f"[T3] NaN detected in embeds! Shape: {embeds.shape}")
 
-        # backbone tranformer forward
+        # backbone transformer forward
         tfmr_out = self.tfmr.forward(
             input_ids=None,
-            # position_ids=position_ids, # TODO? ROPE should be fine?
             inputs_embeds=embeds,
             output_hidden_states=True,
             return_dict=True,
             use_cache=(not training),
-            instruction_emb=instruction_emb,  # <--- INJECT STYLE
+            instruction_emb=instruction_emb,
         )
         hidden_states = tfmr_out.hidden_states[
             -1
         ]  # final tfmr layer output, (B, seq, dim)
 
-        # Debug: Check hidden_states for NaN
-        if training and torch.isnan(hidden_states).any():
+        # Debug: Check hidden_states for NaN (gated by debug_nan)
+        if self.debug_nan and training and torch.isnan(hidden_states).any():
             logger.warning(
                 f"[T3] NaN detected in hidden_states after tfmr! Shape: {hidden_states.shape}"
             )
@@ -342,8 +348,8 @@ class T3(nn.Module):
             # No valid tokens to compute loss - return 0 instead of NaN
             loss_text = torch.tensor(0.0, device=device, requires_grad=self.training)
         else:
-            # Check for NaN in logits before computing loss
-            if torch.isnan(logits_for_text).any() or torch.isinf(logits_for_text).any():
+            # Check for NaN in logits before computing loss (gated by debug_nan)
+            if self.debug_nan and (torch.isnan(logits_for_text).any() or torch.isinf(logits_for_text).any()):
                 logger.warning(
                     f"[T3.loss] NaN/Inf in text_logits! max={logits_for_text.max().item()}, min={logits_for_text.min().item()}"
                 )
@@ -424,7 +430,9 @@ class T3(nn.Module):
         )
 
         instruction_emb = None
-        if hasattr(self, "instr_encoder") and instruction_input_ids is not None:
+        if instruction_input_ids is not None:
+            self._ensure_instr_encoder()
+
             # Move to correct device if needed
             instruction_input_ids = instruction_input_ids.to(self.device)
             instruction_attention_mask = instruction_attention_mask.to(self.device)
@@ -436,19 +444,13 @@ class T3(nn.Module):
             # Align dtype with embeddings (important for inference)
             instruction_emb = instruction_emb.to(dtype=embeds.dtype)
 
-        # In order to use the standard HF generate method, we need to extend some methods to inject our custom logic
-        # Note the llama-specific logic. Other tfmr types can be added later.
-
-        self.compiled = False
-
-        # TODO? synchronize the expensive compile function
-        # with self.compile_lock:
+        # Create patched model for inference (cached after first call)
         if not self.compiled:
             alignment_stream_analyzer = AlignmentStreamAnalyzer(
                 self.tfmr,
                 None,
                 text_tokens_slice=(len_cond, len_cond + text_tokens.size(-1)),
-                alignment_layer_idx=9,  # TODO: hparam or something?
+                alignment_layer_idx=9,
                 eos_idx=self.hp.stop_speech_token,
             )
             patched_model = T3HuggingfaceBackend(
@@ -510,7 +512,7 @@ class T3(nn.Module):
             inputs_embeds=inputs_embeds,
             past_key_values=None,
             use_cache=True,
-            output_attentions=True,
+            output_attentions=False,
             output_hidden_states=True,
             return_dict=True,
             instruction_emb=instruction_emb,
@@ -563,7 +565,7 @@ class T3(nn.Module):
             output = self.patched_model(
                 inputs_embeds=next_token_embed,
                 past_key_values=past,
-                output_attentions=True,
+                output_attentions=False,
                 output_hidden_states=True,
                 return_dict=True,
                 instruction_emb=instruction_emb,
