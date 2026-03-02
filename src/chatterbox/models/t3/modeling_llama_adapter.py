@@ -54,9 +54,9 @@ class AdaRMSNormAdapter(nn.Module):
         # FIX DDP: When instruction_emb is None, we still need to ensure adapter parameters
         # participate in the computation graph. We add a zero-contribution term.
         if instruction_emb is None:
-            # Get a zero-sum contribution from adapter weights to maintain gradient flow
-            # This ensures DDP doesn't complain about unused parameters
-            zero_reg = sum(p.sum() * 0.0 for p in self.adapter.parameters() if p.requires_grad)
+            # DDP requires all parameters to participate in the graph.
+            # Use a single scalar from the last layer's bias for minimal overhead.
+            zero_reg = self.adapter[-1].bias.sum() * 0.0
             return normed_x + zero_reg
 
         style_params = self.adapter(instruction_emb)  # [Batch, Dim * 2]

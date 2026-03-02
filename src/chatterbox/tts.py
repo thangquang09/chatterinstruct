@@ -133,37 +133,36 @@ class ChatterboxTTS:
         else:
             map_location = None
 
-        ve = VoiceEncoder()
-        ve.load_state_dict(load_file(ckpt_dir / "ve.safetensors"))
-        ve.to(device).eval()
+        with torch.no_grad():
+            ve = VoiceEncoder()
+            ve.load_state_dict(load_file(ckpt_dir / "ve.safetensors"))
+            ve.to(device).eval()
 
-        t3 = T3()
-        t3_state = load_file(ckpt_dir / "t3_cfg.safetensors")
-        if "model" in t3_state.keys():
-            t3_state = t3_state["model"][0]
+            t3 = T3()
+            t3_state = load_file(ckpt_dir / "t3_cfg.safetensors")
+            if "model" in t3_state.keys():
+                t3_state = t3_state["model"][0]
 
-        missing_keys, unexpected_keys = t3.load_state_dict(t3_state, strict=False)
+            missing_keys, unexpected_keys = t3.load_state_dict(t3_state, strict=False)
 
-        if len(missing_keys) > 0:
-            print(
-                f"WARN: Missing keys in state_dict (Normal for Adapters): {len(missing_keys)} keys."
-            )
-            # Bạn có thể uncomment dòng dưới để check kỹ xem có phải chỉ thiếu adapter không
-            # print(missing_keys)
+            if len(missing_keys) > 0:
+                print(
+                    f"WARN: Missing keys in state_dict (Normal for Adapters): {len(missing_keys)} keys."
+                )
 
-        t3.to(device).eval()
+            t3.to(device).eval()
 
-        s3gen = S3Gen()
-        s3gen.load_state_dict(load_file(ckpt_dir / "s3gen.safetensors"), strict=False)
-        s3gen.to(device).eval()
+            s3gen = S3Gen()
+            s3gen.load_state_dict(load_file(ckpt_dir / "s3gen.safetensors"), strict=False)
+            s3gen.to(device).eval()
 
-        tokenizer = EnTokenizer(str(ckpt_dir / "tokenizer.json"))
+            tokenizer = EnTokenizer(str(ckpt_dir / "tokenizer.json"))
 
-        conds = None
-        if (builtin_voice := ckpt_dir / "conds.pt").exists():
-            conds = Conditionals.load(builtin_voice, map_location=map_location).to(
-                device
-            )
+            conds = None
+            if (builtin_voice := ckpt_dir / "conds.pt").exists():
+                conds = Conditionals.load(builtin_voice, map_location=map_location).to(
+                    device
+                )
 
         return cls(t3, s3gen, ve, tokenizer, device, conds=conds)
 
@@ -441,52 +440,76 @@ class InstructionChatterBox:
         t3_ckpt_dir = Path(t3_ckpt_dir)
         mapper_ckpt_path = Path(mapper_ckpt_path)
 
-        # Load T3 (finetuned) - includes style_query/style_attn if trained
-        print(f"Loading T3 from {t3_ckpt_dir}...")
-        t3 = T3(lazy_load_t5=False)  # T5 needed for instruction-guided inference
-        t3_state = load_file(t3_ckpt_dir / "t3_cfg.safetensors")
+        with torch.no_grad():
+            # Load T3 (finetuned) - includes style_query/style_attn if trained
+            print(f"Loading T3 from {t3_ckpt_dir}...")
+            t3 = T3(lazy_load_t5=False)  # T5 needed for instruction-guided inference
+            t3_state = load_file(t3_ckpt_dir / "t3_cfg.safetensors")
 
-        # Check if T3 checkpoint contains style adapter weights
-        style_keys = [
-            k for k in t3_state.keys() if k.startswith("instr_encoder.style_")
-        ]
-        if style_keys:
-            print(f"  -> Found {len(style_keys)} style adapter keys in T3 checkpoint")
+            missing_keys, unexpected_keys = t3.load_state_dict(t3_state, strict=False)
+            if len(missing_keys) > 0:
+                print(f"  -> Missing keys (adapter/encoder): {len(missing_keys)}")
+            t3.to(device).eval()
 
-        missing_keys, unexpected_keys = t3.load_state_dict(t3_state, strict=False)
-        if len(missing_keys) > 0:
-            print(f"  -> Missing keys (adapter/encoder): {len(missing_keys)}")
-        t3.to(device).eval()
+            # Load InstructionMapper
+            print(f"Loading InstructionMapper from {mapper_ckpt_path}...")
+            mapper_ckpt = torch.load(mapper_ckpt_path, map_location="cpu")
 
-        # Load InstructionMapper
-        print(f"Loading InstructionMapper from {mapper_ckpt_path}...")
-        mapper_ckpt = torch.load(mapper_ckpt_path, map_location="cpu")
+            # Load mapper
+            mapper = InstructionMapper()
+            mapper.load_state_dict(mapper_ckpt["mapper"])
+            mapper.to(device).eval()
 
-        # Load mapper
-        mapper = InstructionMapper()
-        mapper.load_state_dict(mapper_ckpt["mapper"])
-        mapper.to(device).eval()
+            # Load InstructionEncoder weights from mapper into T3.
+            # Key insight:
+            #   - mapper has both: query/attn (identity) + style_query/style_attn (style)
+            #   - T3 checkpoint only has: style_query/style_attn (finetuned in Stage 2)
+            #   - T3 does NOT have: query/attn (trained only in Stage 1 mapper training)
+            # Strategy: Always load identity weights from mapper. For style weights,
+            #   prefer T3's finetuned version if available.
+            if "encoder" in mapper_ckpt and hasattr(t3, "instr_encoder"):
+                mapper_encoder_state = mapper_ckpt["encoder"]
 
-        # Load InstructionEncoder weights (query/attn from mapper) into T3
-        # Note: style_query/style_attn already loaded from T3 checkpoint above
-        if "encoder" in mapper_ckpt and hasattr(t3, "instr_encoder"):
-            missing, unexpected = t3.instr_encoder.load_state_dict(
-                mapper_ckpt["encoder"], strict=False
+                # Check which style keys T3 already has (finetuned in Stage 2)
+                t3_style_keys = {
+                    k.replace("instr_encoder.", "")
+                    for k in t3_state.keys()
+                    if k.startswith("instr_encoder.style_")
+                }
+
+                # Filter: load identity keys always, skip style keys T3 already has
+                keys_to_load = {}
+                skipped_keys = []
+                for k, v in mapper_encoder_state.items():
+                    if k in t3_style_keys:
+                        skipped_keys.append(k)
+                    else:
+                        keys_to_load[k] = v
+
+                if skipped_keys:
+                    print(
+                        f"  -> Skipping {len(skipped_keys)} style keys from mapper (T3 has finetuned versions)"
+                    )
+
+                if keys_to_load:
+                    missing, unexpected = t3.instr_encoder.load_state_dict(
+                        keys_to_load, strict=False
+                    )
+                    identity_keys = [k for k in keys_to_load if not k.startswith("t5.")]
+                    print(
+                        f"  -> Loaded {len(keys_to_load)} mapper encoder keys (identity: {identity_keys})"
+                    )
+
+            # Load S3Gen
+            print(f"Loading S3Gen from {t3_ckpt_dir}...")
+            s3gen = S3Gen()
+            s3gen.load_state_dict(
+                load_file(t3_ckpt_dir / "s3gen.safetensors"), strict=False
             )
-            print(
-                f"  -> Loaded mapper encoder weights ({len(mapper_ckpt['encoder'])} keys)"
-            )
+            s3gen.to(device).eval()
 
-        # Load S3Gen
-        print(f"Loading S3Gen from {t3_ckpt_dir}...")
-        s3gen = S3Gen()
-        s3gen.load_state_dict(
-            load_file(t3_ckpt_dir / "s3gen.safetensors"), strict=False
-        )
-        s3gen.to(device).eval()
-
-        # Load text tokenizer
-        tokenizer = EnTokenizer(str(t3_ckpt_dir / "tokenizer.json"))
+            # Load text tokenizer
+            tokenizer = EnTokenizer(str(t3_ckpt_dir / "tokenizer.json"))
 
         # Load instruction tokenizer (T5)
         print("Loading T5 tokenizer...")
@@ -604,9 +627,5 @@ class InstructionChatterBox:
             ref_dict=ref_dict,
         )
         wav = wav.squeeze(0).detach().cpu()
-
-        # Skip watermarking - can fail on short audio
-        # watermarked_wav = self.watermarker.apply_watermark(wav.numpy(), sample_rate=self.sr)
-        # return torch.from_numpy(watermarked_wav).unsqueeze(0)
 
         return wav.unsqueeze(0)
