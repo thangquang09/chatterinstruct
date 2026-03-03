@@ -1,0 +1,16 @@
+id,instruction_type,sample_label,model,score_q,score_i
+en_654,APS,A,Chatterbox,3,4
+en_654,APS,B,VoxInstruct,2,2
+en_654,APS,C,ParlerTTS,2,1
+en_654,DSD,A,ParlerTTS,4,2
+en_654,DSD,B,Chatterbox,4,4
+en_654,DSD,C,VoxInstruct,3,4
+en_654,RP,A,VoxInstruct,3,5
+en_654,RP,B,ParlerTTS,1,1
+en_654,RP,C,Chatterbox,5,5
+en_114,APS,A,ParlerTTS,1,2
+en_114,APS,B,VoxInstruct,2,2
+en_114,APS,C,Chatterbox,5,5
+en_114,DSD,A,ParlerTTS,2,5
+en_114,DSD,B,VoxInstruct,2,4
+en_114,DSD,C,Chatterbox,4,5

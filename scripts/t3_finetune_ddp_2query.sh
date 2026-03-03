@@ -44,8 +44,8 @@ done
 # =================== Configuration ===================
 
 # Data paths
-TRAIN_MANIFEST="data/final_data_emocaptts_train.txt"
-VAL_MANIFEST="data/final_data_emocaptts_val.txt"
+TRAIN_MANIFEST="data/final_data_train.txt"
+VAL_MANIFEST="data/final_data_val.txt"
 
 # Model paths
 MODEL_NAME="ResembleAI/chatterbox"
@@ -80,8 +80,8 @@ SAVE_TOTAL_LIMIT=3
 
 # Cache settings (HIGHLY RECOMMENDED for DDP - run preprocess_training_cache.sh first)
 USE_CACHE=true
-TRAIN_CACHE_DIR="cache/t3_train_emocaptts"
-VAL_CACHE_DIR="cache/t3_val_emocaptts"
+TRAIN_CACHE_DIR="cache/t3_train"
+VAL_CACHE_DIR="cache/t3_val"
 
 # =================== Validation ===================
 

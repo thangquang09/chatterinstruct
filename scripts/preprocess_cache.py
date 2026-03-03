@@ -202,13 +202,13 @@ def main():
     with open(metadata_path, "r", encoding="utf-8") as f:
         reader = csv.reader(f, delimiter="|")
         for idx, parts in enumerate(reader):
-            if not parts or len(parts) < 2:
+            if not parts or len(parts) < 3:
                 continue
-            audio_file = parts[0]
-            # audio_file = parts[0].replace("data1", "mnt")
 
+            audio_file = parts[0]
             text = parts[1]
-            instruction = parts[2] if len(parts) > 2 else ""
+            instruction = parts[2]
+            # parts[3] is optional filename identifier (ignored)
 
             audio_path = (
                 Path(audio_file)

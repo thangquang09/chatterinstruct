@@ -65,5 +65,9 @@ benchmark/secs
 docs/
 CLAUDE.md
 benchmark/InstructTTSEval
+mos_res.csv.lock
 benchmark/vox-profile-release
 benchmark/src/vox-profile
+
+
+cloudflared

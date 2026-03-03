@@ -2,30 +2,24 @@
 # ==============================================================================
 # Preprocess and Cache T3 Training Data
 # ==============================================================================
-# Run this BEFORE t3_finetune.sh to generate cached data.
+# Run this BEFORE training to generate cached data.
 # Caching speeds up data loading by 10-100x.
 #
 # Usage:
-#   bash scripts/preprocess_training_cache.sh [dataset_name]
-#
-# Examples:
-#   bash scripts/preprocess_training_cache.sh emocaptts
-#   bash scripts/preprocess_training_cache.sh acccaptts
+#   bash scripts/preprocess_training_cache.sh
 # ==============================================================================
 
 set -e
 
 # =================== Configuration ===================
 
-
-
-# Build paths based on dataset name
-TRAIN_MANIFEST="data/final_data_emocaptts_train.txt"
-VAL_MANIFEST="data/final_data_emocaptts_val.txt"
+# Metadata files (pipe-separated: audio_path|text|instruction|filename)
+TRAIN_MANIFEST="data/final_data_train.txt"
+VAL_MANIFEST="data/final_data_val.txt"
 
 # Cache output directories
-TRAIN_CACHE_DIR="cache/t3_train_emocaptts"
-VAL_CACHE_DIR="cache/t3_val_emocaptts"
+TRAIN_CACHE_DIR="cache/t3_train"
+VAL_CACHE_DIR="cache/t3_val"
 
 # =================== Run Preprocessing ===================
 
@@ -47,8 +41,6 @@ echo ""
 # Use parallel script for potentially large training set
 if [ -f "scripts/gpu_parallel_preprocess.sh" ]; then
     echo "🚀 Using multi-GPU parallel preprocessing..."
-    # You can adjust GPUs in the script or pass them if functionality added, 
-    # but here we use the script's defaults/configs
     bash scripts/gpu_parallel_preprocess.sh "$TRAIN_MANIFEST" "$TRAIN_CACHE_DIR"
 else
     echo "⚠️ Parallel script not found. Running single process (slow)..."
@@ -82,6 +74,7 @@ echo "Cache locations:"
 echo "  - Train: $TRAIN_CACHE_DIR"
 echo "  - Val:   $VAL_CACHE_DIR"
 echo ""
-echo "Now run t3_finetune.sh with cache enabled:"
-echo "  bash scripts/t3_finetune.sh"
+echo "Next steps:"
+echo "  1. Train mapper:  bash scripts/run_slice_training.sh"
+echo "  2. Finetune T3:   bash scripts/t3_finetune_ddp_2query.sh"
 echo ""
