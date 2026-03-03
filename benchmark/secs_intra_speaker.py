@@ -144,15 +144,20 @@ def build_triples_from_jsonl(jsonl_path: str) -> List[Dict]:
             dsd = data["DSD"]
             rp = data["RP"]
 
+            def fix_path(p):
+                if not os.path.exists(p):
+                    return p.replace("data1", "mnt", 1)
+                return p
+
             triples.append(
                 {
                     "raw_name": utt_id,
                     "text": text,
                     "instruction": aps.get("instruction", ""),
                     "paths": {
-                        "APS": aps["gen_path"],
-                        "DSD": dsd["gen_path"],
-                        "RP": rp["gen_path"],
+                        "APS": fix_path(aps["gen_path"]),
+                        "DSD": fix_path(dsd["gen_path"]),
+                        "RP": fix_path(rp["gen_path"]),
                     },
                 }
             )
