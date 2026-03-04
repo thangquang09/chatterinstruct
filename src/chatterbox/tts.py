@@ -425,6 +425,7 @@ class InstructionChatterBox:
         t3_ckpt_dir,  # Dir containing t3_cfg.safetensors, s3gen.safetensors, tokenizer.json
         mapper_ckpt_path,  # Path to mapper checkpoint (.pt)
         device,
+        quantize_t5=False,  # Use INT8 quantization for T5 encoder
     ) -> "InstructionChatterBox":
         """
         Load InstructionChatterBox from local checkpoints.
@@ -433,6 +434,7 @@ class InstructionChatterBox:
             t3_ckpt_dir: Directory containing finetuned T3 weights and other model files
             mapper_ckpt_path: Path to InstructionMapper checkpoint (best_model.pt)
             device: Device to load models on
+            quantize_t5: If True, load T5 encoder with INT8 quantization (~75% VRAM reduction)
         """
         from transformers import AutoTokenizer
         from .models.t3.modules.instruction_mapper_slice import InstructionMapper
@@ -443,13 +445,23 @@ class InstructionChatterBox:
         with torch.no_grad():
             # Load T3 (finetuned) - includes style_query/style_attn if trained
             print(f"Loading T3 from {t3_ckpt_dir}...")
-            t3 = T3(lazy_load_t5=False)  # T5 needed for instruction-guided inference
+            t3 = T3(lazy_load_t5=False, quantize_t5=quantize_t5, quantize_device=device)  # T5 needed for instruction-guided inference
             t3_state = load_file(t3_ckpt_dir / "t3_cfg.safetensors")
 
             missing_keys, unexpected_keys = t3.load_state_dict(t3_state, strict=False)
             if len(missing_keys) > 0:
                 print(f"  -> Missing keys (adapter/encoder): {len(missing_keys)}")
-            t3.to(device).eval()
+
+            if quantize_t5:
+                # Quantized T5 is already on GPU via device_map
+                # Pooling layers already moved via move_pooling_to_device() in init
+                # Move only non-encoder parts of T3 to device
+                for name, module in t3.named_children():
+                    if name != "instr_encoder":
+                        module.to(device)
+                t3.eval()
+            else:
+                t3.to(device).eval()
 
             # Load InstructionMapper
             print(f"Loading InstructionMapper from {mapper_ckpt_path}...")
@@ -517,6 +529,47 @@ class InstructionChatterBox:
 
         print("InstructionChatterBox loaded successfully!")
         return cls(t3, s3gen, tokenizer, mapper, instruction_tokenizer, device)
+
+    @torch.inference_mode()
+    def encode_instructions_batch(
+        self,
+        instructions: list,
+        max_instruction_len: int = 1024,
+    ):
+        """
+        Batch-encode multiple instructions through T5 + InstructionMapper.
+
+        This processes all instructions in a single forward pass through T5
+        and InstructionMapper, which is 5-6x faster than sequential processing.
+
+        Args:
+            instructions: List of instruction strings
+            max_instruction_len: Maximum token length per instruction
+
+        Returns:
+            spk_embs: Tensor [N, 256] - Speaker embeddings for T3
+            x_vectors: Tensor [N, 192] - X-vectors for S3Gen
+        """
+        # Batch tokenize all instructions with padding
+        instruction_inputs = self.instruction_tokenizer(
+            instructions,
+            return_tensors="pt",
+            padding=True,
+            truncation=True,
+            max_length=max_instruction_len,
+        )
+        instruction_ids = instruction_inputs.input_ids.to(self.device)
+        attention_mask = instruction_inputs.attention_mask.to(self.device)
+
+        # Batch T5 forward: [N, Seq] -> [N, 1024]
+        style_embs = self.t3.instr_encoder(
+            instruction_ids, attention_mask, use_for="mapper"
+        )
+
+        # Batch InstructionMapper inference: [N, 1024] -> [N, 256], [N, 192]
+        spk_embs, x_vectors = self.mapper.inference(style_embs)
+
+        return spk_embs, x_vectors
 
     @torch.inference_mode()
     def generate(

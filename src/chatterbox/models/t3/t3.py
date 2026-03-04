@@ -55,11 +55,13 @@ class T3(nn.Module):
             different PE embedding space for speech.
     """
 
-    def __init__(self, hp=T3Config(), lazy_load_t5=True):
+    def __init__(self, hp=T3Config(), lazy_load_t5=True, quantize_t5=False, quantize_device=None):
         super().__init__()
         self.hp = hp
         self.cfg = LlamaConfig(**LLAMA_CONFIGS[hp.llama_config_name])
         self.debug_nan = False  # Set True to enable NaN checks (causes GPU sync)
+        self._quantize_t5 = quantize_t5
+        self._quantize_device = quantize_device  # Target GPU for quantized T5
 
         adapter_config = {
             "instruction_dim": 1024,
@@ -72,7 +74,11 @@ class T3(nn.Module):
         self._lazy_load_t5 = lazy_load_t5
         if not lazy_load_t5:
             print("INFO: Initializing Instruction Encoder (flan-t5-large)...")
-            self.instr_encoder = InstructionEncoderT5(model_name="google/flan-t5-large")
+            self.instr_encoder = InstructionEncoderT5(
+                model_name="google/flan-t5-large",
+                quantize_t5=quantize_t5,
+                device=quantize_device,
+            )
 
         self.dim = self.cfg.hidden_size
         self.deepspeed_patch_applied = False
@@ -103,8 +109,14 @@ class T3(nn.Module):
         """Lazy-load InstructionEncoderT5 on first use."""
         if not hasattr(self, "instr_encoder"):
             print("INFO: Lazy-loading Instruction Encoder (flan-t5-large)...")
-            self.instr_encoder = InstructionEncoderT5(model_name="google/flan-t5-large")
-            self.instr_encoder.to(self.device)
+            target_device = self._quantize_device or str(self.device)
+            self.instr_encoder = InstructionEncoderT5(
+                model_name="google/flan-t5-large",
+                quantize_t5=self._quantize_t5,
+                device=target_device,
+            )
+            if not self._quantize_t5:
+                self.instr_encoder.to(self.device)
 
     @property
     def device(self):
