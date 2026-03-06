@@ -464,53 +464,66 @@ class InstructionChatterBox:
                 t3.to(device).eval()
 
             # Load InstructionMapper
-            print(f"Loading InstructionMapper from {mapper_ckpt_path}...")
-            mapper_ckpt = torch.load(mapper_ckpt_path, map_location="cpu")
+            # Optimized: use split files (mapper_weights.pt + identity_encoder_keys.pt)
+            # instead of mapper.pt (which contains redundant T5 weights ~1.3GB)
+            mapper_weights_path = mapper_ckpt_path.parent / "mapper_weights.pt"
+            identity_keys_path = mapper_ckpt_path.parent / "identity_encoder_keys.pt"
 
-            # Load mapper
-            mapper = InstructionMapper()
-            mapper.load_state_dict(mapper_ckpt["mapper"])
-            mapper.to(device).eval()
+            if mapper_weights_path.exists() and identity_keys_path.exists():
+                # Optimized path: load only what we need (~74MB vs 1375MB)
+                print(f"Loading InstructionMapper (optimized split files)...")
+                mapper_state = torch.load(mapper_weights_path, map_location="cpu")
+                encoder_keys = torch.load(identity_keys_path, map_location="cpu")
 
-            # Load InstructionEncoder weights from mapper into T3.
-            # Key insight:
-            #   - mapper has both: query/attn (identity) + style_query/style_attn (style)
-            #   - T3 checkpoint only has: style_query/style_attn (finetuned in Stage 2)
-            #   - T3 does NOT have: query/attn (trained only in Stage 1 mapper training)
-            # Strategy: Always load identity weights from mapper. For style weights,
-            #   prefer T3's finetuned version if available.
-            if "encoder" in mapper_ckpt and hasattr(t3, "instr_encoder"):
-                mapper_encoder_state = mapper_ckpt["encoder"]
+                mapper = InstructionMapper()
+                mapper.load_state_dict(mapper_state)
+                mapper.to(device).eval()
 
-                # Check which style keys T3 already has (finetuned in Stage 2)
-                t3_style_keys = {
-                    k.replace("instr_encoder.", "")
-                    for k in t3_state.keys()
-                    if k.startswith("instr_encoder.style_")
-                }
+                # Load encoder attention pooling keys into T3
+                if hasattr(t3, "instr_encoder"):
+                    # Check which style keys T3 already has (finetuned in Stage 2)
+                    t3_style_keys = {
+                        k.replace("instr_encoder.", "")
+                        for k in t3_state.keys()
+                        if k.startswith("instr_encoder.style_")
+                    }
+                    keys_to_load = {k: v for k, v in encoder_keys.items() if k not in t3_style_keys}
+                    skipped = [k for k in encoder_keys if k in t3_style_keys]
+                    if skipped:
+                        print(f"  -> Skipping {len(skipped)} style keys from mapper (T3 has finetuned versions)")
+                    if keys_to_load:
+                        t3.instr_encoder.load_state_dict(keys_to_load, strict=False)
+                        print(f"  -> Loaded {len(keys_to_load)} encoder keys: {list(keys_to_load.keys())}")
+            else:
+                # Legacy path: load full mapper.pt (contains redundant T5 weights)
+                print(f"Loading InstructionMapper from {mapper_ckpt_path} (legacy)...")
+                mapper_ckpt = torch.load(mapper_ckpt_path, map_location="cpu")
 
-                # Filter: load identity keys always, skip style keys T3 already has
-                keys_to_load = {}
-                skipped_keys = []
-                for k, v in mapper_encoder_state.items():
-                    if k in t3_style_keys:
-                        skipped_keys.append(k)
-                    else:
-                        keys_to_load[k] = v
+                mapper = InstructionMapper()
+                mapper.load_state_dict(mapper_ckpt["mapper"])
+                mapper.to(device).eval()
 
-                if skipped_keys:
-                    print(
-                        f"  -> Skipping {len(skipped_keys)} style keys from mapper (T3 has finetuned versions)"
-                    )
-
-                if keys_to_load:
-                    missing, unexpected = t3.instr_encoder.load_state_dict(
-                        keys_to_load, strict=False
-                    )
-                    identity_keys = [k for k in keys_to_load if not k.startswith("t5.")]
-                    print(
-                        f"  -> Loaded {len(keys_to_load)} mapper encoder keys (identity: {identity_keys})"
-                    )
+                # Load encoder keys from mapper checkpoint
+                if "encoder" in mapper_ckpt and hasattr(t3, "instr_encoder"):
+                    mapper_encoder_state = mapper_ckpt["encoder"]
+                    t3_style_keys = {
+                        k.replace("instr_encoder.", "")
+                        for k in t3_state.keys()
+                        if k.startswith("instr_encoder.style_")
+                    }
+                    keys_to_load = {}
+                    skipped_keys = []
+                    for k, v in mapper_encoder_state.items():
+                        if k in t3_style_keys:
+                            skipped_keys.append(k)
+                        else:
+                            keys_to_load[k] = v
+                    if skipped_keys:
+                        print(f"  -> Skipping {len(skipped_keys)} style keys from mapper (T3 has finetuned versions)")
+                    if keys_to_load:
+                        t3.instr_encoder.load_state_dict(keys_to_load, strict=False)
+                        identity_keys = [k for k in keys_to_load if not k.startswith("t5.")]
+                        print(f"  -> Loaded {len(keys_to_load)} mapper encoder keys (identity: {identity_keys})")
 
             # Load S3Gen
             print(f"Loading S3Gen from {t3_ckpt_dir}...")
