@@ -41,6 +41,7 @@ def load_tts_model():
         t3_ckpt_dir=T3_CKPT_DIR,
         mapper_ckpt_path=MAPPER_CKPT,
         device=DEVICE,
+        quantize_t5=True,
     )
     return model
 
@@ -216,8 +217,8 @@ def main():
         # Evaluation checkbox
         st.markdown("---")
         st.subheader("📊 Evaluation Options")
-        run_wer = st.checkbox("Calculate WER (Word Error Rate)", value=True)
-        run_utmos = st.checkbox("Calculate UTMOS (Audio Quality)", value=True)
+        run_wer = st.checkbox("Calculate WER (Word Error Rate)", value=False)
+        run_utmos = st.checkbox("Calculate UTMOS (Audio Quality)", value=False)
 
         # Generate button
         generate_btn = st.button(

@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 
 class EnTokenizer:
     def __init__(self, vocab_file_path):
+        self.vocab_file_path = vocab_file_path
         self.tokenizer: Tokenizer = Tokenizer.from_file(vocab_file_path)
         self.check_vocabset_sot_eot()
 

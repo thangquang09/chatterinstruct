@@ -1,12 +1,14 @@
 from dataclasses import dataclass
 from pathlib import Path
+import shutil
+import json
 
 import librosa
 import torch
 import perth
 import torch.nn.functional as F
-from huggingface_hub import hf_hub_download
-from safetensors.torch import load_file
+from huggingface_hub import hf_hub_download, HfApi
+from safetensors.torch import load_file, save_file
 
 from .models.t3 import T3
 from .models.s3tokenizer import S3_SR, drop_invalid_tokens
@@ -542,6 +544,320 @@ class InstructionChatterBox:
 
         print("InstructionChatterBox loaded successfully!")
         return cls(t3, s3gen, tokenizer, mapper, instruction_tokenizer, device)
+
+    @classmethod
+    def from_pretrained(
+        cls,
+        repo_id: str,
+        device: str = "cuda",
+        quantize_t5: bool = False,
+        revision: str = None,
+        token: str = None,
+    ) -> "InstructionChatterBox":
+        """
+        Load InstructionChatterBox from a HuggingFace Hub repository.
+
+        Example:
+            model = InstructionChatterBox.from_pretrained(
+                "thangquang09/instruct-chatterbox",
+                device="cuda",
+            )
+
+        Args:
+            repo_id: HuggingFace repo ID (e.g., "thangquang09/instruct-chatterbox")
+            device: Device to load models on
+            quantize_t5: Use INT8 quantization for T5 encoder
+            revision: Git revision (branch/tag/commit hash)
+            token: HuggingFace API token (reads HF_TOKEN env var if not specified)
+        """
+        required_files = [
+            "t3_cfg.safetensors",
+            "s3gen.safetensors",
+            "mapper_weights.pt",
+            "identity_encoder_keys.pt",
+            "tokenizer.json",
+        ]
+        optional_files = [
+            "ve.safetensors",
+            "conds.pt",
+            "config.json",
+        ]
+
+        # Download required files
+        local_path = None
+        for fpath in required_files:
+            local_path = hf_hub_download(
+                repo_id=repo_id,
+                filename=fpath,
+                revision=revision,
+                token=token,
+            )
+
+        # Download optional files (ignore if not found)
+        for fpath in optional_files:
+            try:
+                hf_hub_download(
+                    repo_id=repo_id,
+                    filename=fpath,
+                    revision=revision,
+                    token=token,
+                )
+            except Exception:
+                pass
+
+        # All files are cached in the same directory
+        ckpt_dir = Path(local_path).parent
+
+        # Mapper weights file is in the same directory
+        mapper_ckpt_path = ckpt_dir / "mapper_weights.pt"
+
+        print(f"Loading InstructionChatterBox from HuggingFace: {repo_id}")
+        return cls.from_local(
+            t3_ckpt_dir=ckpt_dir,
+            mapper_ckpt_path=mapper_ckpt_path,
+            device=device,
+            quantize_t5=quantize_t5,
+        )
+
+    def save_pretrained(self, output_dir: str):
+        """
+        Save all model weights to a local directory in a format that can be
+        loaded by from_local() or pushed to HuggingFace Hub.
+
+        Args:
+            output_dir: Directory to save checkpoint files into.
+        """
+        output_dir = Path(output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        print(f"Saving InstructionChatterBox to {output_dir}...")
+
+        # 1. Save T3 state_dict → t3_cfg.safetensors
+        t3_state = self.t3.state_dict()
+        # Remove T5 encoder weights (they are loaded from HuggingFace separately)
+        t3_state_filtered = {
+            k: v for k, v in t3_state.items()
+            if not k.startswith("instr_encoder.t5.")
+        }
+        save_file(t3_state_filtered, str(output_dir / "t3_cfg.safetensors"))
+        print(f"  ✅ t3_cfg.safetensors ({len(t3_state_filtered)} keys)")
+
+        # 2. Save S3Gen → s3gen.safetensors
+        s3gen_state = self.s3gen.state_dict()
+        save_file(s3gen_state, str(output_dir / "s3gen.safetensors"))
+        print(f"  ✅ s3gen.safetensors ({len(s3gen_state)} keys)")
+
+        # 3. Save InstructionMapper → mapper_weights.pt
+        mapper_state = self.mapper.state_dict()
+        torch.save(mapper_state, output_dir / "mapper_weights.pt")
+        print(f"  ✅ mapper_weights.pt ({len(mapper_state)} keys)")
+
+        # 4. Save encoder identity keys → identity_encoder_keys.pt
+        if hasattr(self.t3, "instr_encoder"):
+            encoder = self.t3.instr_encoder
+            identity_keys = {}
+            for name in ["query", "attn.in_proj_weight", "attn.in_proj_bias",
+                         "attn.out_proj.weight", "attn.out_proj.bias"]:
+                if hasattr(encoder, name.split(".")[0]):
+                    param = dict(encoder.named_parameters()).get(name) or \
+                            dict(encoder.named_buffers()).get(name)
+                    if param is not None:
+                        identity_keys[name] = param.data.cpu()
+            # Also check state_dict for completeness
+            for k, v in encoder.state_dict().items():
+                if not k.startswith("t5.") and not k.startswith("style_"):
+                    identity_keys[k] = v.cpu()
+            torch.save(identity_keys, output_dir / "identity_encoder_keys.pt")
+            print(f"  ✅ identity_encoder_keys.pt ({len(identity_keys)} keys)")
+
+        # 5. Save/copy tokenizer.json
+        if hasattr(self.tokenizer, 'vocab_file_path') and self.tokenizer.vocab_file_path:
+            shutil.copy2(self.tokenizer.vocab_file_path, output_dir / "tokenizer.json")
+        print(f"  ✅ tokenizer.json")
+
+        # 6. Save config.json with model metadata
+        config = {
+            "model_type": "InstructionChatterBox",
+            "t3_config": {
+                "llama_config_name": self.t3.hp.llama_config_name,
+                "speech_cond_prompt_len": self.t3.hp.speech_cond_prompt_len,
+                "speaker_embed_size": self.t3.hp.speaker_embed_size,
+            },
+            "mapper_config": {
+                "input_dim": self.mapper.cond_proj.in_features,
+                "internal_dim": self.mapper.internal_dim,
+                "spk_emb_dim": self.mapper.spk_emb_dim,
+                "xvec_dim": self.mapper.xvec_dim,
+                "depth": len(self.mapper.blocks),
+            },
+            "sample_rate": self.sr,
+        }
+        with open(output_dir / "config.json", "w") as f:
+            json.dump(config, f, indent=2)
+        print(f"  ✅ config.json")
+
+        print(f"\n📁 Saved all files to: {output_dir}")
+        return output_dir
+
+    @staticmethod
+    def push_to_hub(
+        repo_id: str,
+        t3_ckpt_dir: str,
+        token: str = None,
+        private: bool = True,
+        commit_message: str = "Upload InstructionChatterBox checkpoint",
+    ):
+        """
+        Push checkpoint files from a local directory to HuggingFace Hub.
+
+        This is a static method — it does NOT require loading the model first.
+        It uploads files directly from the checkpoint directory.
+
+        Example:
+            InstructionChatterBox.push_to_hub(
+                repo_id="thangquang09/instruct-chatterbox",
+                t3_ckpt_dir="checkpoints/t3_instruct_ddp_2query_captts",
+                private=True,
+            )
+
+        Args:
+            repo_id: HuggingFace repo ID (e.g., "thangquang09/instruct-chatterbox")
+            t3_ckpt_dir: Local dir with checkpoint files
+            token: HuggingFace API token (reads HF_TOKEN env var if not specified)
+            private: Whether to create a private repo
+            commit_message: Commit message for the upload
+        """
+        import os
+        if token is None:
+            token = os.environ.get("HF_TOKEN")
+
+        t3_ckpt_dir = Path(t3_ckpt_dir)
+        api = HfApi(token=token)
+
+        # Create repo if it doesn't exist
+        api.create_repo(repo_id=repo_id, private=private, exist_ok=True)
+        print(f"📦 Repo: https://huggingface.co/{repo_id}")
+
+        # Files to upload (required)
+        required_files = {
+            "t3_cfg.safetensors": t3_ckpt_dir / "t3_cfg.safetensors",
+            "s3gen.safetensors": t3_ckpt_dir / "s3gen.safetensors",
+            "mapper_weights.pt": t3_ckpt_dir / "mapper_weights.pt",
+            "identity_encoder_keys.pt": t3_ckpt_dir / "identity_encoder_keys.pt",
+            "tokenizer.json": t3_ckpt_dir / "tokenizer.json",
+        }
+
+        # Optional files
+        optional_files = {
+            "ve.safetensors": t3_ckpt_dir / "ve.safetensors",
+            "conds.pt": t3_ckpt_dir / "conds.pt",
+            "config.json": t3_ckpt_dir / "config.json",
+        }
+
+        # Validate required files
+        missing = [name for name, path in required_files.items() if not path.exists()]
+        if missing:
+            raise FileNotFoundError(
+                f"Missing required checkpoint files: {missing}\n"
+                f"Expected in: {t3_ckpt_dir}"
+            )
+
+        # Upload required files
+        uploaded = []
+        for name, local_path in required_files.items():
+            size_mb = local_path.stat().st_size / 1024 / 1024
+            print(f"  ⬆️  Uploading {name} ({size_mb:.1f} MB)...")
+            api.upload_file(
+                path_or_fileobj=str(local_path),
+                path_in_repo=name,
+                repo_id=repo_id,
+                commit_message=f"Upload {name}",
+            )
+            uploaded.append(name)
+
+        # Upload optional files
+        for name, local_path in optional_files.items():
+            if local_path.exists():
+                size_mb = local_path.stat().st_size / 1024 / 1024
+                print(f"  ⬆️  Uploading {name} ({size_mb:.1f} MB)...")
+                api.upload_file(
+                    path_or_fileobj=str(local_path),
+                    path_in_repo=name,
+                    repo_id=repo_id,
+                    commit_message=f"Upload {name}",
+                )
+                uploaded.append(name)
+
+        # Create and upload model card (README.md)
+        model_card = f"""---
+tags:
+  - text-to-speech
+  - tts
+  - instruction-guided
+  - chatterbox
+license: mit
+language:
+  - en
+---
+
+# InstructionChatterBox
+
+Instruction-guided Text-to-Speech model based on [Chatterbox TTS](https://github.com/resemble-ai/chatterbox).
+
+Generate speech from text using natural language style instructions — no reference audio needed.
+
+## Quick Start
+
+```python
+from chatterbox.tts import InstructionChatterBox
+
+model = InstructionChatterBox.from_pretrained(
+    "{repo_id}",
+    device="cuda",
+)
+
+wav = model.generate(
+    text="Hello, welcome to instruction text-to-speech.",
+    instruction="Speak in a happy, energetic tone.",
+)
+
+import torchaudio
+torchaudio.save("output.wav", wav.cpu(), model.sr)
+```
+
+## Files
+
+| File | Description |
+|------|-------------|
+| `t3_cfg.safetensors` | T3 model (LLaMA 520M + AdaRMSNorm adapters) |
+| `s3gen.safetensors` | S3Gen vocoder (CFM + HiFi-GAN) |
+| `mapper_weights.pt` | InstructionMapper (Flow Matching) |
+| `identity_encoder_keys.pt` | Attention pooling keys for T5 encoder |
+| `tokenizer.json` | English text tokenizer |
+
+## Architecture
+
+```
+Instruction → [T5 Encoder (frozen)] → [Attn Pooling] → style_emb (1024)
+                                                         ↓
+                                              [InstructionMapper (Flow Matching)]
+                                                         ↓
+                                              SpkEmb (256) + XVector (192)
+                                                         ↓
+Text → [T3 LLaMA 520M w/ AdaRMSNorm] → Speech Tokens → [S3Gen] → Waveform
+```
+"""
+        api.upload_file(
+            path_or_fileobj=model_card.encode("utf-8"),
+            path_in_repo="README.md",
+            repo_id=repo_id,
+            commit_message="Add model card",
+        )
+        uploaded.append("README.md")
+
+        print(f"\n✅ Successfully uploaded {len(uploaded)} files to {repo_id}")
+        print(f"🔗 https://huggingface.co/{repo_id}")
+        return uploaded
 
     @torch.inference_mode()
     def encode_instructions_batch(
