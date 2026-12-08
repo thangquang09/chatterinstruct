@@ -7,7 +7,7 @@ from chatterbox.tts import InstructionChatterBox
 
 model = InstructionChatterBox.from_local(
     t3_ckpt_dir="checkpoints/t3_instruct_ddp_2query_captts",
-    mapper_ckpt_path="checkpoints/t3_instruct_ddp_2query_captts/mapper.pt",
+    mapper_ckpt_path="checkpoints/t3_instruct_ddp_2query_captts/mapper_weights.pt",
     device="cuda"
 )
 
@@ -232,17 +232,77 @@ instruct-tts-chatterbox/
 │   ├── gpu_parallel_preprocess.sh          # Multi-GPU preprocessing
 │   ├── train_mapper_slice.py               # Mapper training script
 │   ├── run_slice_training.sh               # Mapper training runner
-│   └── t3_finetune_ddp_2query.sh           # T3 finetuning runner
+│   ├── t3_finetune_ddp_2query.sh           # T3 finetuning runner
+│   ├── smoke_test.py                       # Load checkpoint + generate one wav
+│   ├── inter_caption_secs.py               # Diversity: inter-caption SECS
+│   ├── multi_voice_cpsecs.py               # Multi-voice CP-SECS, fixed noise
+│   └── multi_voice_config.json             # Voice/style prompts (placeholder)
 ├── data/                                   # Training data manifests
 ├── cache/                                  # Preprocessed cache (gitignored)
 └── checkpoints/                            # Model checkpoints (gitignored)
 ```
+
+## Reproducing the Reviewer Numbers
+
+Three scripts produce the numbers quoted in the author response. All take a
+checkpoint directory (`t3_cfg.safetensors`, `s3gen.safetensors`,
+`mapper_weights.pt`, `identity_encoder_keys.pt`, `tokenizer.json`).
+
+**Smoke test** — load the checkpoint, generate one wav (~1 min):
+
+```bash
+python scripts/smoke_test.py \
+  --ckpt_dir checkpoints/instruct-chatterbox \
+  --mapper_path checkpoints/instruct-chatterbox/mapper_weights.pt \
+  --out /tmp/smoke.wav
+```
+
+**Diversity: inter-caption SECS** — mean pairwise WavLM-Base-Plus speaker
+cosine similarity between outputs of *different* captions. A mapper that
+collapses to one voice gives ~1.0.
+
+```bash
+python benchmark/run_ablation_instructtseval.py \
+  --ckpt_dir checkpoints/instruct-chatterbox \
+  --mapper_path checkpoints/instruct-chatterbox/mapper_weights.pt \
+  --n_samples 100 --seed 42 --configs full
+python scripts/inter_caption_secs.py \
+  --wav_dir benchmark/ablation_output/full/aps \
+  --out_csv benchmark/ablation_output/inter_caption_secs.csv
+# -> 0.7747 +/- 0.0678 over 100 files (constant-voice reference: 1.0000)
+```
+
+**Multi-voice CP-SECS** — per-voice identity stability across styles, and
+cross-voice separation. The initial noise is fixed (`torch.manual_seed(seed)`
+before every `generate`), so the only thing varying between two styles of the
+same voice is the style instruction.
+
+```bash
+python scripts/multi_voice_cpsecs.py \
+  --ckpt_dir checkpoints/instruct-chatterbox \
+  --mapper_path checkpoints/instruct-chatterbox/mapper_weights.pt \
+  --out_dir benchmark/multi_voice \
+  --config scripts/multi_voice_config.json
+# -> per-voice CP-SECS 0.9642 / 0.9443 / 0.9416, mean 0.9500 +/- 0.0101
+# -> cross-voice SECS 0.6672
+```
+
+`scripts/multi_voice_config.json` holds the voice and style strings. The
+committed values are a **placeholder**, not the paper's Sec. 4.5 prompts;
+replace them and rerun (≈5 min) before comparing to the paper.
+
+The ablation and CP-SECS pipeline (`benchmark/run_ablation_instructtseval.py`
+then `benchmark/secs_intra_speaker.py` for each config) runs the Table 4
+protocol; exact values vary by run because the 100-item subset is noisy.
+`secs_intra_speaker.py` defaults to `--batch_size 4`; larger batches pad every
+triple to the longest clip and exhaust a 48 GB GPU.
 
 ## Known Issues
 
 1. **FP16 NaN in T5:** The InstructionEncoder forces FP32 via `torch.amp.autocast('cuda', enabled=False)` to prevent NaN.
 2. **Safetensors Tied Weights:** T5 shared weights are cloned before saving.
 3. **Batch Inference:** Current implementation is hardcoded for `batch_size=1`.
+4. **Out-of-vocabulary speech tokens (fixed):** T3 samples from 8194 classes while S3Gen's `nn.Embedding` has 6561 rows. A sampled id in [6563, 8193] used to reach S3Gen and trip a CUDA `device-side assert` (`srcIndex < srcSelectDimSize`), poisoning the process so every later generation failed. `drop_invalid_tokens` now filters ids ≥ `SPEECH_VOCAB_SIZE`; self-check with `python -c "from chatterbox.models.s3tokenizer import _demo; _demo()"`. Frequency was roughly 1 in 900 generations, so short runs rarely showed it.
 
 ## Acknowledgements
 

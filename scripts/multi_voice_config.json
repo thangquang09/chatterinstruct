@@ -1,0 +1,14 @@
+{
+  "voices": [
+    "A young woman with a bright, cheerful voice",
+    "An older man with a deep, raspy voice",
+    "A teenage girl with a soft, breathy voice"
+  ],
+  "styles": [
+    "Speaks in a neutral tone.",
+    "Speaks in a melancholic tone.",
+    "Speaks aggressively.",
+    "Speaks cheerfully.",
+    "Speaks in a whisper."
+  ]
+}

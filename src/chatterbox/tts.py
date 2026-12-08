@@ -909,6 +909,10 @@ Text → [T3 LLaMA 520M w/ AdaRMSNorm] → Speech Tokens → [S3Gen] → Wavefor
         cfg_weight: float = 0.5,
         temperature: float = 0.8,
         max_instruction_len: int = 1024,
+        # Ablation hooks (used by benchmark/run_ablation_instructtseval.py)
+        style_instruction: str = None,
+        ablation_shared_query: bool = False,
+        ablation_no_style: bool = False,
     ) -> torch.Tensor:
         """
         Generate speech from text and instruction only (no reference audio).
@@ -942,6 +946,25 @@ Text → [T3 LLaMA 520M w/ AdaRMSNorm] → Speech Tokens → [S3Gen] → Wavefor
 
         # 3. Predict speaker_emb [256] and x_vector [192] from Mapper
         spk_emb, x_vector = self.mapper.inference(style_emb)
+
+        # 3b. Style instruction for T3. Ablations:
+        #     neutral_style     -> style_instruction="A person speaks."
+        #     shared_query      -> T3 reads q_id instead of q_st
+        if ablation_no_style and style_instruction is None:
+            style_instruction = "A person speaks."
+        style_text = style_instruction if style_instruction is not None else instruction
+        if style_text == instruction:
+            style_ids, style_mask = instruction_ids, attention_mask
+        else:
+            style_inputs = self.instruction_tokenizer(
+                style_text,
+                return_tensors="pt",
+                padding=True,
+                truncation=True,
+                max_length=max_instruction_len,
+            )
+            style_ids = style_inputs.input_ids.to(self.device)
+            style_mask = style_inputs.attention_mask.to(self.device)
 
         # 4. Build T3 conditioning (with zeros for prompt tokens)
         t3_cond = T3Cond(
@@ -987,8 +1010,9 @@ Text → [T3 LLaMA 520M w/ AdaRMSNorm] → Speech Tokens → [S3Gen] → Wavefor
             max_new_tokens=1000,
             temperature=temperature,
             cfg_weight=cfg_weight,
-            instruction_input_ids=instruction_ids if cfg_weight > 0 else None,
-            instruction_attention_mask=attention_mask if cfg_weight > 0 else None,
+            instruction_input_ids=style_ids if cfg_weight > 0 else None,
+            instruction_attention_mask=style_mask if cfg_weight > 0 else None,
+            style_query_mode="mapper" if ablation_shared_query else "t3",
         )
         speech_tokens = speech_tokens[0]  # Extract conditional batch
         speech_tokens = drop_invalid_tokens(speech_tokens)

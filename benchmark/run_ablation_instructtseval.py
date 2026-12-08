@@ -24,6 +24,7 @@ import json
 import os
 import sys
 import random
+import traceback
 
 import numpy as np
 import pandas as pd
@@ -123,6 +124,10 @@ def run_config(model, df, config_name, config_flags, output_dir, cfg_weight, tem
                         )
                         torchaudio.save(output_path, wav.cpu(), sample_rate=model.sr)
                     except Exception as e:
+                        # A CUDA device-side assert poisons the context, so every
+                        # later generate() fails too. Print the traceback to make
+                        # the first failure identifiable.
+                        traceback.print_exc()
                         tqdm.write(f"  [ERROR] {config_name}/{task}/{row['id']}: {e}")
                         continue
 

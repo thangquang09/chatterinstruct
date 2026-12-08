@@ -60,7 +60,8 @@ logs
 *.log
 model/
 
-benchmark/ablation_output
+benchmark/ablation_output*
+benchmark/multi_voice*
 benchmark/secs
 docs/
 CLAUDE.md

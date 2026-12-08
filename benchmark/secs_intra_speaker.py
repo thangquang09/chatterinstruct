@@ -69,8 +69,11 @@ def parse_args():
     parser.add_argument(
         "--batch_size",
         type=int,
-        default=64,
-        help="Số dòng (triples APS/DSD/RP) xử lý mỗi batch.",
+        default=4,
+        help=(
+            "Số dòng (triples APS/DSD/RP) xử lý mỗi batch. Mỗi dòng là 3 wav "
+            "được pad tới độ dài lớn nhất, nên batch 64 OOM trên GPU 48 GB."
+        ),
     )
 
     return parser.parse_args()

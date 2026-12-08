@@ -368,6 +368,7 @@ class T3(nn.Module):
         # Instruction args for inference
         instruction_input_ids: Optional[Tensor] = None,
         instruction_attention_mask: Optional[Tensor] = None,
+        style_query_mode: str = "t3",  # "t3" = q_st, "mapper" = q_id (shared-query ablation)
     ):
         """
         Args:
@@ -403,7 +404,7 @@ class T3(nn.Module):
             instruction_attention_mask = instruction_attention_mask.to(self.device)
 
             instruction_emb = self.instr_encoder(
-                instruction_input_ids, instruction_attention_mask, use_for="t3"
+                instruction_input_ids, instruction_attention_mask, use_for=style_query_mode
             )
 
             # Align dtype with embeddings (important for inference)
